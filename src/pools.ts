@@ -11,15 +11,15 @@ export const comfortOf = (player: Player, champion: string): number =>
   player.pool.find((e) => e.champion === champion)?.comfort ?? 0;
 
 /**
- * Champions nobody has rated yet, so a long series never runs out of legal choices: five
- * Fearless drafts can use 50. Only names and usual roles; add a rating in the pools view.
+ * Champions the board always offers, rated or not, so a long series never runs out of legal
+ * choices, however small the loaded pools are: five Fearless drafts can use 50.
  */
 export const RESERVE: Record<Role, string[]> = {
-  Top: ["Gwen", "Kennen", "Poppy", "Shen", "Yorick"],
-  Jungle: ["Elise", "Kindred", "Nocturne", "Skarner", "Trundle"],
-  Mid: ["Annie", "Cassiopeia", "Lissandra", "Viktor", "Zoe"],
-  Bot: ["Caitlyn", "Miss Fortune", "Sivir", "Smolder", "Tristana"],
-  Support: ["Bard", "Blitzcrank", "Milio", "Poppy", "Taric"],
+  Top: ["Aatrox", "Ambessa", "Camille", "Gnar", "Gwen", "Jax", "K'Sante", "Kennen", "Ornn", "Poppy", "Renekton", "Rumble", "Shen", "Sion", "Yorick"],
+  Jungle: ["Elise", "Jarvan IV", "Kindred", "Lillia", "Maokai", "Nidalee", "Nocturne", "Sejuani", "Skarner", "Trundle", "Vi", "Viego", "Wukong", "Xin Zhao"],
+  Mid: ["Ahri", "Akali", "Annie", "Azir", "Cassiopeia", "Corki", "Galio", "Hwei", "LeBlanc", "Lissandra", "Orianna", "Sylas", "Syndra", "Taliyah", "Viktor", "Zoe"],
+  Bot: ["Ashe", "Caitlyn", "Draven", "Ezreal", "Jinx", "Kai'Sa", "Kalista", "Lucian", "Miss Fortune", "Sivir", "Smolder", "Tristana", "Varus", "Xayah", "Zeri"],
+  Support: ["Alistar", "Bard", "Blitzcrank", "Braum", "Karma", "Leona", "Lulu", "Milio", "Nami", "Nautilus", "Poppy", "Pyke", "Rakan", "Rell", "Renata Glasc", "Taric", "Thresh"],
 };
 
 export function champions(teams: Teams, role?: Role): string[] {

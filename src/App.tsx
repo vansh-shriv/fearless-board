@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { assign, depthLeft, gamesAfter, type Suggestion } from "./advisor";
+import { assign, depthLeft, gamesAfter, seriesPlan, type Suggestion } from "./advisor";
 import { PoolsView } from "./PoolsView";
 import { champions, comfortOf, fromCsv, toCsv, type Teams } from "./pools";
 import { act, blocked, current, isComplete, isOver, newSeries, nextGame, ORDER, other, restore, ROLES, setWinner, spent, stepAt, swapSides, taken, teamOn, undo, wins, type Role, type Series, type Side, type TeamId } from "./rules";
@@ -80,6 +80,7 @@ export function App() {
             {isComplete(game)
               ? <AfterDraft {...{ series, teams }} onChange={setSeries} />
               : <Advice list={suggestions} teams={teams} actor={actor!} kind={step!.kind} later={gamesAfter(series)} onChoose={choose} />}
+            {gamesAfter(series) > 0 && !isOver(series) && <Plan {...{ series, teams }} />}
             <Ledger {...{ series, teams, filter }} setFilter={setFilter} onChoose={choose} />
           </section>
           <SidePanel side="red" {...{ series, teams }} />
@@ -172,6 +173,22 @@ function AfterDraft({ series, teams, onChange }: { series: Series; teams: Teams;
     <div className="after"><h2>Who takes blue side in game {series.games.length + 1}?</h2>
       {(["us", "them"] as const).map((id) => <button key={id} onClick={() => onChange(nextGame(series, id))}>{teams[id].name}</button>)}
     </div>
+  );
+}
+
+function Plan({ series, teams }: { series: Series; teams: Teams }) {
+  const [team, setTeam] = useState<TeamId>("us");
+  const plan = useMemo(() => seriesPlan(teams, series, team), [teams, series, team]);
+  const first = series.games.length + 1;
+  return (
+    <section className="plan" aria-label="Plan for later games">
+      <div className="ledger-head"><h2>If you save champions for later</h2>
+        <div role="group" aria-label="Team">{(["us", "them"] as const).map((id) => <button key={id} className="tab" aria-pressed={team === id} onClick={() => setTeam(id)}>{teams[id].name}</button>)}</div></div>
+      <p className="hint">Each player's best remaining champions, contested ones first. An underline means {teams[other(team)].name} plays it too, so it may not last.</p>
+      <div className="scroll"><table><thead><tr><th scope="col">Role</th>{plan.Top.map((_, i) => <th scope="col" key={i}>Game {first + i}</th>)}</tr></thead>
+        <tbody>{ROLES.map((role) => <tr key={role}><th scope="row">{role}</th>{plan[role].map((cell, i) => (
+          <td key={i} className={!cell ? "gap" : cell.comfort <= 3 ? "weak" : ""}>{cell ? <><span className={cell.contested ? "contested" : ""}>{cell.champion}</span> <small>{cell.comfort}/5</small></> : "Nothing left"}</td>))}</tr>)}</tbody></table></div>
+    </section>
   );
 }
 

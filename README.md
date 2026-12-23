@@ -20,6 +20,7 @@ npm run build    # static files in dist/
 - Follows the 20-step tournament draft and blocks champions already picked in the series.
 - Suggests the top three bans or picks, with reasons and the likely next move.
 - Warns when a player has fewer strong picks left than games.
+- Plans which champions to save for each later game, contested ones first.
 - Edits champion pools by hand or from CSV, and prints a draft sheet.
 - Saves in your browser. Nothing is uploaded.
 
@@ -37,6 +38,20 @@ Comfort runs from 1 (emergency only) to 5 (signature).
 
 The weights are starting guesses. They have not been tested against real drafts, and the
 score ignores patch strength, matchups and team composition.
+
+## Does planning ahead help?
+
+`npm run bench` has the advisor play itself on made-up teams, once planning for the whole
+series and once looking only at the current game. Pools and sides are swapped, so neither can
+explain the result. Over 30 matchups (120 series), the planner's final lineups had this many
+more comfort points, out of 25 a game:
+
+| Game 1 | Game 2 | Game 3 | Game 4 | Game 5 | Whole series |
+| --- | --- | --- | --- | --- | --- |
+| -0.88 | -0.85 | +0.68 | +3.09 | +2.42 | +4.46 (95% interval 3.58 to 5.34) |
+
+It gives up a little early to be much stronger late. This measures the board's own comfort
+scale on made-up pools, not real match wins, and a best-of-five can end in three games.
 
 ## Data
 

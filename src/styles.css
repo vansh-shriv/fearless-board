@@ -60,3 +60,7 @@ input, select { background: var(--card); border: 1px solid var(--edge); border-r
 @media (max-width: 1100px) { .draft { grid-template-columns: 1fr 1fr; } .middle { grid-column: 1 / -1; grid-row: 1; } }
 @media (max-width: 760px) { .advice > ol { grid-template-columns: 1fr; } .columns { grid-template-columns: repeat(2, minmax(0, 1fr)); } .draft, .pools { padding: 12px; } .top nav { margin-left: 0; } }
 @media print { .top, .sample, .draft, .pools { display: none !important; } body { background: #fff; } .sheet { display: block; font-size: 11pt; } .sheet h2 { margin: 18px 0 6px; font-size: 13pt; } .sheet table { width: 100%; border-collapse: collapse; margin-top: 10px; } .sheet th, .sheet td { text-align: left; vertical-align: top; border-bottom: 1px solid #999; padding: 5px 8px 5px 0; } }
+.plan { margin-top: 18px; background: var(--card); padding: 14px; } .plan h2 { font-size: 1.1rem; }
+.plan [role="group"] { display: flex; flex-wrap: wrap; gap: 6px; } .scroll { overflow-x: auto; }
+.plan table { width: 100%; border-collapse: collapse; margin-top: 8px; } .plan th, .plan td { text-align: left; padding: 7px 10px 7px 0; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+.contested { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; } .weak { color: var(--warn); } .gap { color: var(--red); font-weight: 700; }

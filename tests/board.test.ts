@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assign, evaluate, futureValue, suggest } from "../src/advisor";
+import { assign, evaluate, futureValue, gamesAfter, seriesPlan, suggest } from "../src/advisor";
 import { champions, fromCsv, setEntry, toCsv } from "../src/pools";
 import { act, blocked, current, isComplete, isOver, newSeries, nextGame, ORDER, restore, setWinner, spent, stepAt, taken, undo, type Series } from "../src/rules";
 import { SAMPLE } from "../src/sample";
@@ -104,7 +104,25 @@ describe("advisor", () => {
   });
 });
 
+describe("plan for later games", () => {
+  it("never uses a champion twice, or one that is gone", () => {
+    const series = nextGame(setWinner(fill(newSeries()), "us"), "them");
+    for (const team of ["us", "them"] as const) {
+      const plan = seriesPlan(SAMPLE, series, team);
+      const names = Object.values(plan).flat().flatMap((c) => (c ? [c.champion] : []));
+      expect(new Set(names).size).toBe(names.length);
+      for (const n of names) expect(spent(series).has(n)).toBe(false);
+      for (const cells of Object.values(plan)) expect(cells).toHaveLength(gamesAfter(series));
+    }
+  });
+});
+
 describe("pools", () => {
+  it("can finish five games even when each player has one champion", () => {
+    const tiny = structuredClone(SAMPLE);
+    for (const team of [tiny.us, tiny.them]) for (const p of Object.values(team.roster)) p.pool = p.pool.slice(0, 1);
+    expect(champions(tiny).length).toBeGreaterThanOrEqual(50);
+  });
   it("round-trips CSV", () => expect(fromCsv(toCsv(SAMPLE))).toEqual(SAMPLE));
   it("names the bad line", () => {
     expect(() => fromCsv(toCsv(SAMPLE).replace("Gnar,5", "Gnar,9"))).toThrow(/^Line 2: comfort/);

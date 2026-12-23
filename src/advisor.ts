@@ -62,7 +62,7 @@ export function futureValue(player: Player, rivals: Player[], gone: (c: string) 
 const rivalsOf = (teams: Teams, team: TeamId): Player[] => ROLES.map((r) => teams[other(team)].roster[r]);
 export const gamesAfter = (series: Series): number => GAMES - series.games.length;
 
-function teamValue(teams: Teams, series: Series, team: TeamId, used: Map<string, number>): number {
+function teamValue(teams: Teams, series: Series, team: TeamId, used: Map<string, number>, weight: number): number {
   const game = current(series);
   const mine = taken(game, "pick", team);
   const picks = new Set(taken(game, "pick"));
@@ -78,13 +78,13 @@ function teamValue(teams: Teams, series: Series, team: TeamId, used: Map<string,
       value += OPEN_ROLE * (best?.comfort ?? 0);
     }
     // Bans reset each game, so only picks reduce later games.
-    value += FUTURE_WEIGHT * futureValue(player, rivals, (c) => used.has(c) || picks.has(c), gamesAfter(series));
+    value += weight * futureValue(player, rivals, (c) => used.has(c) || picks.has(c), gamesAfter(series));
   }
   return value;
 }
 /** Positive when the position favours us. */
-export function evaluate(teams: Teams, series: Series, used = spent(series)): number {
-  return teamValue(teams, series, "us", used) - teamValue(teams, series, "them", used);
+export function evaluate(teams: Teams, series: Series, used = spent(series), weight = FUTURE_WEIGHT): number {
+  return teamValue(teams, series, "us", used, weight) - teamValue(teams, series, "them", used, weight);
 }
 
 /** Treats rounding noise as a tie. */
@@ -92,24 +92,24 @@ const gap = (difference: number) => (Math.abs(difference) < 1e-9 ? 0 : differenc
 const open = (teams: Teams, series: Series): string[] => champions(teams).filter((c) => !blocked(series, c));
 
 /** The champions most worth looking at for the team to act, best first. */
-function shortlist(teams: Teams, series: Series, used: Map<string, number>, limit: number): { champion: string; next: Series; score: number }[] {
+function shortlist(teams: Teams, series: Series, used: Map<string, number>, limit: number, weight: number): { champion: string; next: Series; score: number }[] {
   const game = current(series);
   const actor = teamOn(game, stepAt(game)!.side);
   const sign = actor === "us" ? 1 : -1;
   const kind = stepAt(game)!.kind;
   return open(teams, series)
-    .map((champion) => { const next = act(series, champion); return { champion, next, score: evaluate(teams, next, used) }; })
+    .map((champion) => { const next = act(series, champion); return { champion, next, score: evaluate(teams, next, used, weight) }; })
     .sort((a, b) => gap(sign * (b.score - a.score)) || tieBreak(teams, actor, kind, b.champion) - tieBreak(teams, actor, kind, a.champion) || a.champion.localeCompare(b.champion))
     .slice(0, limit);
 }
 
-function search(teams: Teams, series: Series, used: Map<string, number>, depth: number, alpha: number, beta: number): { score: number; line: string[] } {
+function search(teams: Teams, series: Series, used: Map<string, number>, depth: number, alpha: number, beta: number, weight: number): { score: number; line: string[] } {
   const game = current(series);
-  if (depth === 0 || isComplete(game)) return { score: evaluate(teams, series, used), line: [] };
+  if (depth === 0 || isComplete(game)) return { score: evaluate(teams, series, used, weight), line: [] };
   const maximize = teamOn(game, stepAt(game)!.side) === "us";
   let best = { score: maximize ? -Infinity : Infinity, line: [] as string[] };
-  for (const { champion, next } of shortlist(teams, series, used, 6)) {
-    const result = search(teams, next, used, depth - 1, alpha, beta);
+  for (const { champion, next } of shortlist(teams, series, used, 6, weight)) {
+    const result = search(teams, next, used, depth - 1, alpha, beta, weight);
     if (maximize ? result.score > best.score : result.score < best.score) best = { score: result.score, line: [champion, ...result.line] };
     if (maximize) alpha = Math.max(alpha, best.score); else beta = Math.min(beta, best.score);
     if (beta <= alpha) break;
@@ -127,7 +127,7 @@ function tieBreak(teams: Teams, actor: TeamId, kind: "ban" | "pick", champion: s
 const one = (n: number) => n.toFixed(1);
 
 /** The best actions for whichever team is about to act, with the reasons behind them. */
-export function suggest(teams: Teams, series: Series, count = 3, depth = 3): Suggestion[] {
+export function suggest(teams: Teams, series: Series, count = 3, depth = 3, weight = FUTURE_WEIGHT): Suggestion[] {
   const game = current(series);
   const step = stepAt(game);
   if (!step) return [];
@@ -135,8 +135,8 @@ export function suggest(teams: Teams, series: Series, count = 3, depth = 3): Sug
   const foe = other(actor);
   const sign = actor === "us" ? 1 : -1;
   const used = spent(series);
-  const ranked = shortlist(teams, series, used, 10)
-    .map((item) => ({ ...item, found: search(teams, item.next, used, depth - 1, -Infinity, Infinity) }))
+  const ranked = shortlist(teams, series, used, 10, weight)
+    .map((item) => ({ ...item, found: search(teams, item.next, used, depth - 1, -Infinity, Infinity, weight) }))
     .sort((a, b) => gap(sign * (b.found.score - a.found.score)) || tieBreak(teams, actor, step.kind, b.champion) - tieBreak(teams, actor, step.kind, a.champion) || a.champion.localeCompare(b.champion));
   const base = ranked.length ? sign * ranked[Math.min(ranked.length, 10) - 1]!.found.score : 0;
   const later = gamesAfter(series);
@@ -194,5 +194,27 @@ export function depthLeft(teams: Teams, series: Series, team: TeamId): Record<Ro
   const used = spent(series);
   const picked = new Set(taken(current(series), "pick"));
   return Object.fromEntries(ROLES.map((role) => [role, teams[team].roster[role].pool.filter((e) => e.comfort >= 4 && !used.has(e.champion) && !picked.has(e.champion)).map((e) => e.champion)])) as Record<Role, string[]>;
+}
+/**
+ * One way to spread each player's best remaining champions over the games still to come.
+ * Contested champions go first, because the other team may take them if they wait.
+ */
+export interface PlanCell { champion: string; comfort: number; contested: number }
+export function seriesPlan(teams: Teams, series: Series, team: TeamId): Record<Role, (PlanCell | null)[]> {
+  const used = spent(series);
+  const picked = new Set(taken(current(series), "pick"));
+  const later = gamesAfter(series);
+  const rivals = rivalsOf(teams, team);
+  // Two players can share a champion, so once one plan uses it the other can't.
+  const planned = new Set<string>();
+  return Object.fromEntries(ROLES.map((role) => {
+    const cells = teams[team].roster[role].pool
+      .filter((e) => !used.has(e.champion) && !picked.has(e.champion) && !planned.has(e.champion))
+      .map((e) => ({ champion: e.champion, comfort: e.comfort, contested: Math.max(0, ...rivals.map((r) => comfortOf(r, e.champion))) }))
+      .sort((a, b) => b.comfort - a.comfort || b.contested - a.contested).slice(0, later)
+      .sort((a, b) => b.contested - a.contested || b.comfort - a.comfort);
+    cells.forEach((c) => planned.add(c.champion));
+    return [role, Array.from({ length: later }, (_, i) => cells[i] ?? null)];
+  })) as Record<Role, (PlanCell | null)[]>;
 }
 export { ORDER };
