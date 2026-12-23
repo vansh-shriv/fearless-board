@@ -1,0 +1,7 @@
+node_modules/
+dist/
+# GRID data is licensed for the hackathon only. Never commit it or anything derived from it.
+*.zst
+*.jsonl
+/data-local/
+*.pools.csv
