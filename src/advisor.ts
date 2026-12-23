@@ -121,7 +121,7 @@ const topComfort = (team: Teams[TeamId], champion: string) => Math.max(...ROLES.
 /** Settles equal scores: hurt the other team more for a ban, suit this team more for a pick. */
 function tieBreak(teams: Teams, actor: TeamId, kind: "ban" | "pick", champion: string): number {
   const mine = topComfort(teams[actor], champion); const theirs = topComfort(teams[other(actor)], champion);
-  return kind === "ban" ? theirs - mine : mine + theirs / 10;
+  return kind === "ban" ? theirs - mine / 10 : mine + theirs / 10;
 }
 
 const one = (n: number) => n.toFixed(1);
