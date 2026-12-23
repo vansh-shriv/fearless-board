@@ -87,6 +87,8 @@ export function evaluate(teams: Teams, series: Series, used = spent(series)): nu
   return teamValue(teams, series, "us", used) - teamValue(teams, series, "them", used);
 }
 
+/** Treats rounding noise as a tie. */
+const gap = (difference: number) => (Math.abs(difference) < 1e-9 ? 0 : difference);
 const open = (teams: Teams, series: Series): string[] => champions(teams).filter((c) => !blocked(series, c));
 
 /** The champions most worth looking at for the team to act, best first. */
@@ -94,9 +96,10 @@ function shortlist(teams: Teams, series: Series, used: Map<string, number>, limi
   const game = current(series);
   const actor = teamOn(game, stepAt(game)!.side);
   const sign = actor === "us" ? 1 : -1;
+  const kind = stepAt(game)!.kind;
   return open(teams, series)
     .map((champion) => { const next = act(series, champion); return { champion, next, score: evaluate(teams, next, used) }; })
-    .sort((a, b) => sign * (b.score - a.score) || a.champion.localeCompare(b.champion))
+    .sort((a, b) => gap(sign * (b.score - a.score)) || tieBreak(teams, actor, kind, b.champion) - tieBreak(teams, actor, kind, a.champion) || a.champion.localeCompare(b.champion))
     .slice(0, limit);
 }
 
@@ -114,6 +117,13 @@ function search(teams: Teams, series: Series, used: Map<string, number>, depth: 
   return best;
 }
 
+const topComfort = (team: Teams[TeamId], champion: string) => Math.max(...ROLES.map((r) => comfortOf(team.roster[r], champion)));
+/** Settles equal scores: hurt the other team more for a ban, suit this team more for a pick. */
+function tieBreak(teams: Teams, actor: TeamId, kind: "ban" | "pick", champion: string): number {
+  const mine = topComfort(teams[actor], champion); const theirs = topComfort(teams[other(actor)], champion);
+  return kind === "ban" ? theirs - mine : mine + theirs / 10;
+}
+
 const one = (n: number) => n.toFixed(1);
 
 /** The best actions for whichever team is about to act, with the reasons behind them. */
@@ -127,7 +137,7 @@ export function suggest(teams: Teams, series: Series, count = 3, depth = 3): Sug
   const used = spent(series);
   const ranked = shortlist(teams, series, used, 10)
     .map((item) => ({ ...item, found: search(teams, item.next, used, depth - 1, -Infinity, Infinity) }))
-    .sort((a, b) => sign * (b.found.score - a.found.score) || a.champion.localeCompare(b.champion));
+    .sort((a, b) => gap(sign * (b.found.score - a.found.score)) || tieBreak(teams, actor, step.kind, b.champion) - tieBreak(teams, actor, step.kind, a.champion) || a.champion.localeCompare(b.champion));
   const base = ranked.length ? sign * ranked[Math.min(ranked.length, 10) - 1]!.found.score : 0;
   const later = gamesAfter(series);
   const pickedNow = new Set(taken(game, "pick"));

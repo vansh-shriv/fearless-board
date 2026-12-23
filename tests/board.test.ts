@@ -73,6 +73,11 @@ describe("advisor", () => {
     const rank = (c: string) => (list.includes(c) ? list.indexOf(c) : 99);
     expect(rank("Shared")).toBeLessThan(rank("Private"));
   });
+  it("settles tied bans by how much they hurt the other team", () => {
+    const list = suggest(SAMPLE, newSeries()).map((s) => s.champion);
+    expect(list).not.toContain("Aatrox"); // their top laner has two better champions open
+    for (const c of list) expect(Math.max(...Object.values(SAMPLE.them.roster).map((p) => p.pool.find((e) => e.champion === c)?.comfort ?? 0))).toBeGreaterThanOrEqual(5);
+  });
   it("suggests only legal champions through a full five-game series, each with reasons", () => {
     let series = newSeries();
     const winners = ["us", "them", "us", "them", "us"] as const;
